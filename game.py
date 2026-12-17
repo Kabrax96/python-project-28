@@ -25,6 +25,7 @@ class GameSession:
         self.network = network
         self.player = (player.strip() or "PLAYER").upper()[:12]
         self.mode = MODE
+        self.city = getattr(network, "city_name", "PARIS")
         self.sigma = sigma
         self.started_at = datetime.now()
         self.results = []
@@ -59,11 +60,11 @@ class GameSession:
             return 0.0
         return round(sum(r.score for r in self.results) / len(self.results), 1)
 
-    def submit(self, strokes):
+    def submit(self, strokes, clip_box=None):
         """Score the strokes for the current line and store the result."""
         if self.round_submitted():
             return self.results[-1]
-        marks = score_drawing(strokes, self.current_line.branch_points(), self.sigma)
+        marks = score_drawing(strokes, self.current_line.branch_points(), self.sigma, clip_box)
         result = RoundResult(self.current_line.line_id, **marks)
         self.results.append(result)
         return result

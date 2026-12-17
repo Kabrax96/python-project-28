@@ -1,10 +1,13 @@
-"""Stations, lines and network (data/cities/paris.json)."""
+"""Stations, lines and network, loaded from data/cities/*.json."""
 
 import json
 import math
 from pathlib import Path
 
-DATA_FILE = Path(__file__).parent / "data" / "cities" / "paris.json"
+# one json file per city (only Paris for now)
+CITIES_DIR = Path(__file__).parent / "data" / "cities"
+CITIES = {"paris": CITIES_DIR / "paris.json"}
+DATA_FILE = CITIES["paris"]
 
 EARTH_RADIUS_M = 6_371_000
 REFERENCE_LAT = 48.86
@@ -18,6 +21,13 @@ def to_metres(lat, lon):
     x = math.radians(lon) * EARTH_RADIUS_M * math.cos(math.radians(REFERENCE_LAT))
     y = math.radians(lat) * EARTH_RADIUS_M
     return x, y
+
+
+def to_latlon(x, y):
+    """Inverse of to_metres: (x, y) in metres -> (lat, lon) in degrees."""
+    lat = math.degrees(y / EARTH_RADIUS_M)
+    lon = math.degrees(x / (EARTH_RADIUS_M * math.cos(math.radians(REFERENCE_LAT))))
+    return lat, lon
 
 
 class MetroDataError(Exception):
@@ -35,6 +45,10 @@ class Station:
 
     def __str__(self):
         return f"{self.name} ({self.lat:.4f}, {self.lon:.4f})"
+
+    def __repr__(self):
+        return f"Station({self.name!r})"
+
 
 class MetroLine:
     """A metro line made of one or more branches (ordered lists of stations)."""
@@ -92,9 +106,13 @@ class MetroLine:
 class MetroNetwork:
     """All metro lines plus the background shapes (Seine, périphérique...)."""
 
-    def __init__(self, lines, background):
+    def __init__(self, lines, background, city=None, line_order=None):
         self.lines = lines
         self.background = background
+        city = city or {}
+        self.city_name = city.get("name", "PARIS")
+        self.map_center = tuple(city.get("map_center", (48.8587, 2.3478)))
+        self.line_order = line_order or LINE_ORDER
 
     @classmethod
     def from_json(cls, path=DATA_FILE):
@@ -118,16 +136,38 @@ class MetroNetwork:
         except KeyError as err:
             raise MetroDataError(f"Unknown key or station in data file: {err}")
 
-        return cls(lines, raw.get("background", {}))
+        return cls(lines, raw.get("background", {}), raw.get("city"), raw.get("line_order"))
 
     def line_ids(self):
         """Line ids sorted in the usual order."""
-        return [lid for lid in LINE_ORDER if lid in self.lines]
+        return [lid for lid in self.line_order if lid in self.lines]
 
     def get(self, line_id):
         if line_id not in self.lines:
             raise ValueError(f"There is no line {line_id!r}")
         return self.lines[line_id]
+
+    def validate(self):
+        """Check the data; return a list of problems (empty list = all good)."""
+        problems = []
+        lat0, lon0 = self.map_center
+        for line_id in self.line_order:
+            if line_id not in self.lines:
+                problems.append(f"line {line_id} is in line_order but has no data")
+        for line in self.lines.values():
+            if not (len(line.color) == 7 and line.color.startswith("#")):
+                problems.append(f"line {line.line_id}: colour {line.color!r} is not #RRGGBB")
+            for i, branch in enumerate(line.branches):
+                if len(branch) < 2:
+                    problems.append(f"line {line.line_id} branch {i}: fewer than 2 stations")
+                for a, b in zip(branch[:-1], branch[1:]):
+                    gap = math.hypot(b.x - a.x, b.y - a.y)
+                    if gap > 4000:
+                        problems.append(f"line {line.line_id}: {a.name} -> {b.name} is {gap / 1000:.1f} km")
+            for s in line.stations:
+                if abs(s.lat - lat0) > 0.5 or abs(s.lon - lon0) > 0.7:
+                    problems.append(f"{s.name}: ({s.lat}, {s.lon}) is far from the city")
+        return problems
 
     def all_points(self):
         """Every station as (x, y): used to frame the map."""

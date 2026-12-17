@@ -1,80 +1,124 @@
 # METROMAPS
 
-A 90s arcade-style game about the Paris metro. The player sees a map of Paris, is asked to draw a
-metro line from memory ("Draw line 12") with the mouse, and gets an accuracy score from 0 to 100 %.
-Each game has 16 stages: the 16 Paris metro lines in a random order.
-
-Python project for the *Python* course of the MSc in Data Sciences & Business Analytics
-(ESSEC & CentraleSupélec). It only uses the topics of the course: data structures, files and modules,
-functions, classes, Tkinter, numpy, pandas and matplotlib.
-
-## Status
-
-**V1** – first playable version: map of Paris, drawing with the mouse, scoring and a simple
-high-score list. Still missing: player profiles, statistics, light/dark screen, zoom, tests.
-
-## Roadmap
-
-| Stage | Content |
-|---|---|
-| V0 | Folder structure, README, `.gitignore`, `requirements.txt` |
-| V1 | Metro data, data model, scoring, game rules, basic Tkinter interface, scores in CSV |
-| V2 | Arcade interface (light/dark, zoom, help options), player profiles and ranks, statistics, tests |
-
-## Repository structure
-
-```
-metromaps/
-├── README.md
-├── .gitignore
-├── requirements.txt
-├── main.py            starts the game
-├── metro_model.py     Station, MetroLine, MetroNetwork (reads the JSON data)
-├── scoring.py         compares a drawing with the real line (numpy)
-├── game.py            rounds and results
-├── gui.py             Tkinter interface
-├── stats.py           scores.csv and high scores
-├── data/
-│   └── cities/        paris.json: stations, lines, colours, map layers
-├── tools/
-└── docs/
-```
+A 90s arcade-style Tkinter game (dark or light screen): the player sees a map of Paris, is asked
+to draw a metro line (e.g. "Draw line 12") with the mouse, and gets an accuracy score from 0 to 100 %.
+Every game has 16 stages: the 16 metro lines in a random order.
+Scores are saved to `scores.csv` and summarised with pandas and matplotlib.
 
 ## Run
 
 ```bash
-pip install -r requirements.txt
+pip install numpy pandas matplotlib     # tkinter ships with Python
 python main.py
 ```
 
-## How the game works
+`python stats.py` prints a summary of all saved scores and saves a chart (`stats.png`).
 
-1. The game asks for a line, for example *Draw line 12*, with its official colour.
-2. The player draws it on the map of Paris (20 arrondissements, the Seine).
-3. The drawing is compared with the real line:
-   - **precision**: how close the drawing stays to the real line,
-   - **coverage**: how much of the real line the drawing covers.
-4. The score (0–100 %) is the harmonic mean of the two; 100 % gives 1000 points.
-5. After 16 lines the game shows the final score, the rank and the high scores.
+## Controls
 
-## Requirements
+| Action | Mouse / key |
+|---|---|
+| Draw (several strokes allowed, e.g. for branches) | Hold left button and drag |
+| Clear drawing | CLEAR button or C |
+| Check the drawing (score + real line) | NEXT LINE button or Enter |
+| Go to the next line | NEXT LINE button or Enter again |
+| Undo last stroke | Z |
+| Zoom in / out on the map | Mouse wheel or trackpad scroll, + / − keys, ZOOM buttons (0 = reset) |
+| Move the zoomed map | Right-button drag (two-finger click on a Mac trackpad) |
+| Switch dark / light screen | T (or SCREEN on the start page) |
+| After the last line | PLAY AGAIN (new game, same player) or BACK (start screen) |
 
-- Python 3.10 or later, with Tkinter (included in the python.org installers)
-- numpy
+## Files
 
-```bash
-git clone https://github.com/Kabrax96/python-project-28.git
-cd python-project-28
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-```
+| File | Role |
+|---|---|
+| `main.py` | Entry point, loads the data and starts the app |
+| `metro_model.py` | `Station`, `MetroLine`, `MetroNetwork`, `MetroDataError`; reads the JSON file |
+| `scoring.py` | Compares the drawing with the real line using numpy |
+| `game.py` | `GameSession` and `RoundResult`: rounds and results, no interface code |
+| `gui.py` | Tkinter interface: start screen, game screen, statistics window |
+| `backend.py` | Back end interface (`Backend`) and its local version (`LocalBackend`): high scores, ranks, profiles |
+| `players.py` | Player profiles (`Player`, `PlayerStore`) saved in `players.json` |
+| `stats.py` | Scores in `scores.csv` (one row per round, with city); statistics and chart with pandas and matplotlib |
+| `data/cities/paris.json` | Paris: 321 stations, 16 lines (with branches), colours, map layers |
+| `test_metromaps.py` | 14 automatic checks of data, scoring, game rules and back end (`python test_metromaps.py`) |
+| `tools/update_stations.py` | Replaces station coordinates with the official IDFM ones (see below) |
 
-## Data sources
+## Look and feel
 
-- Paris arrondissements: Paris Open Data (ODbL)
-- Communes and departments of Île-de-France: IGN Admin Express, via the france-geojson project (Licence Ouverte)
-- Rivers: Natural Earth (public domain)
+Neon vector graphics on a black CRT screen with scanlines, a HUD (1UP, STAGE, SCORE, HI),
+letter grades (S, A, B, C, D), a counting score, a HIGH SCORES table and a blinking GAME OVER.
+Each round is worth up to 1000 points (100 % = 1000).
+
+### Fonts
+
+The logo and the interface use a pixel font. The game picks the most "arcade" font installed. For the full effect, install the free
+[Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) font; otherwise it uses
+Fixedsys, Monaco, Consolas or Courier.
+
+## Back end
+
+Everything stored about players and scores goes through `backend.py`:
+
+- `scores.csv`: one row per round (date, player, city, line, score, precision, coverage, deviation)
+- `players.json`: one profile per player and city (games, best game, total points, best score per line)
+- `LocalBackend.record_game()` saves a finished game and returns its rank, whether it is a new high score
+  and whether it is a personal best (shown on the GAME OVER screen)
+- the start screen shows the profile of the name being typed: best score, games played and the 3 lines to practice
+
+Files are written safely (temporary file, then `os.replace`), an old `scores.csv` without a city column is
+migrated automatically, an empty `scores.csv` is treated as "no scores yet", and a damaged `players.json` is set aside instead of crashing the game.
+The GUI only uses the `Backend` methods, so an online version (shared leaderboard on a server) can be
+plugged in later with the same methods.
+
+## Map and hints
+
+The map is zoomed on Paris (20 arrondissements, the Seine and the two woods); the suburbs stay plain grey.
+Lines that leave Paris are scored only on the part visible on the whole-Paris map.
+You can zoom up to x8; zooming never changes the score.
+
+HELP options (remembered in `settings.json`): SHOW TERMINI, PLACE NAMES, OTHER LINES (EASY).
+
+## Scoring
+
+1. Drawing and real line are resampled with one point every 30 m.
+2. **Precision**: how close each drawn point is to the real line.
+   **Coverage**: how much of the real line is covered by the drawing.
+3. A distance `d` becomes a mark `exp(-d² / 2σ²)` with σ = 450 m.
+4. Score = harmonic mean (F1) of precision and coverage.
+
+Reference values: drawing 150 m away from the line gives about 95 %, 400 m about 67 %,
+and drawing only half of the line about 76 %.
+
+## Course topics used
+
+| Session | Topic | Where |
+|---|---|---|
+| 1 | Variables, branching, loops, functions | everywhere; `verdict()` in `scoring.py` |
+| 2 | Lists, tuples, dicts, sets, comprehensions | `metro_model.py` (stations dict, `stations` property uses a set) |
+| 3 | Files (JSON, CSV), modules, exceptions | `MetroNetwork.from_json`, `stats.save_session`, `MetroDataError` |
+| 4 | Scopes, closures, copies | keyboard shortcuts in `MetroApp` (closure), `list(ids)` copy in `game.py` |
+| 5 | Classes, inheritance, Tkinter, callbacks | `StartScreen`/`GameScreen` inherit `tk.Frame`; `Command` callable class |
+| 6 | numpy, pandas, matplotlib | broadcasting in `scoring.nearest_distances`; `stats.py` |
+
+## Data
+
+Each city is one JSON file in `data/cities/` (stations, lines, line order, map centre, map layers),
+listed in `CITIES` in `metro_model.py`. Only Paris for now; adding a city means adding its file.
+
+Map layers (already processed into `data/cities/paris.json`, no download at run time):
+
+- Paris arrondissements: Paris Open Data, via the click_that_hood project (ODbL)
+- Communes and departments of Île-de-France: france-geojson project, from IGN Admin Express (Licence Ouverte)
+- Seine and Marne outside Paris: Natural Earth 10 m (public domain); inside Paris the Seine is the border between the two banks' arrondissements
+
+
+Station coordinates are approximate (about 100–200 m), compiled for the game.
+To use the official ones, download the Île-de-France Mobilités dataset "Emplacement des gares IDF"
+(CSV or GeoJSON) from https://prim.iledefrance-mobilites.fr and run:
+
+    python tools/update_stations.py emplacement-des-gares-idf.csv           # report only
+    python tools/update_stations.py emplacement-des-gares-idf.csv --write   # update paris.json (backup kept)
 
 ## Team
 

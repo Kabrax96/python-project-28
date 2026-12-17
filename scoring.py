@@ -9,6 +9,7 @@ import numpy as np
 
 STEP_M = 30  # m
 SIGMA_M = 450  # m, lower = harder
+CHUNK = 400
 
 
 def densify(points, step=STEP_M):
@@ -26,17 +27,34 @@ def densify(points, step=STEP_M):
 
 def nearest_distances(a, b):
     """For every point of a (n, 2), the distance to the closest point of b (m, 2)."""
-    diff = a[:, None, :] - b[None, :, :]
-    return np.sqrt((diff ** 2).sum(axis=2)).min(axis=1)
+    out = np.empty(len(a))
+    for start in range(0, len(a), CHUNK):
+        block = a[start:start + CHUNK]
+        diff = block[:, None, :] - b[None, :, :]
+        dist = np.sqrt((diff ** 2).sum(axis=2))
+        out[start:start + CHUNK] = dist.min(axis=1)
+    return out
 
 
 def soft_mark(distances, sigma=SIGMA_M):
     return np.exp(-0.5 * (distances / sigma) ** 2)
 
 
-def score_drawing(strokes, branches, sigma=SIGMA_M):
+def clip_to_box(points, box):
+    """Keep only the points inside box = (xmin, xmax, ymin, ymax): numpy masking."""
+    xmin, xmax, ymin, ymax = box
+    inside = ((points[:, 0] >= xmin) & (points[:, 0] <= xmax) &
+              (points[:, 1] >= ymin) & (points[:, 1] <= ymax))
+    return points[inside]
+
+
+def score_drawing(strokes, branches, sigma=SIGMA_M, clip_box=None):
     """Score a drawing."""
     target = np.vstack([densify(b) for b in branches])
+    if clip_box is not None:
+        visible = clip_to_box(target, clip_box)
+        if len(visible) >= 2:
+            target = visible
     drawn_parts = [densify(s) for s in strokes if len(s) >= 2]
     if not drawn_parts:
         return {"score": 0.0, "precision": 0.0, "coverage": 0.0, "deviation_m": None}
