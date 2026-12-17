@@ -123,3 +123,5 @@ To use the official ones, download the Île-de-France Mobilités dataset "Emplac
 ## Team
 
 - Alejandro Morales
+- Paul Derouane
+- Fernando Tato Pereira
