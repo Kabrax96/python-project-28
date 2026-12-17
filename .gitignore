@@ -1,6 +1,18 @@
+# Python
+__pycache__/
+*.pyc
 
-# Project-specific
+# Files the game creates while you play (local data, not part of the code)
+scores.csv
+players.json
+settings.json
+stats.png
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Virtual environment
+.venv/
 .env
-*.db
-*.sqlite3
-node_modules/
