@@ -90,6 +90,9 @@ HELP options (remembered in `settings.json`): SHOW TERMINI, PLACE NAMES, OTHER L
 Reference values: drawing 150 m away from the line gives about 95 %, 400 m about 67 %,
 and drawing only half of the line about 76 %.
 
+## Score view
+METROMAPS uses an arcade-style player name rather than a login system. Players enter a name before starting, and their scores are saved locally under that name. The leaderboard displays the highest scores alongside player names. Accounts and passwords are unnecessary for this local game; names identify score records but do not authenticate users.
+
 ## Course topics used
 
 | Session | Topic | Where |
