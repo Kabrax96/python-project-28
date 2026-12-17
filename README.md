@@ -14,6 +14,21 @@ python main.py
 
 `python stats.py` prints a summary of all saved scores and saves a chart (`stats.png`).
 
+## Versions
+
+The final game is the one at the root of the repository. The earlier versions are kept in
+`versions/`, each one runs on its own:
+
+| Version | Folder | What it has |
+|---|---|---|
+| V0 | `versions/v0` | Minimum that runs: random line, draw it, check, score |
+| V1 | `versions/v1` | First full game: start screen, 16 lines, total points, high scores in CSV |
+| V2 | root | Final version: arcade interface, light/dark, zoom, help options, player profiles, ranks, statistics, tests |
+
+```bash
+cd versions/v0 && python main.py     # or versions/v1
+```
+
 ## Controls
 
 | Action | Mouse / key |
